@@ -1,0 +1,77 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.16">
+  <POU Name="MAIN" Id="{9a84919a-4609-4096-be51-2a9653b87a14}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+    aAxisIn   AT %I* : ARRAY[1..3] OF ST_AxisIn;
+    aAxisOut  AT %Q* : ARRAY[1..3] OF ST_AxisOut;
+
+    fbSpeed   : FB_SpeedLoop;
+    fbFrame   : ARRAY[1..3] OF FB_FrameCopy;
+    fbEnable  : ARRAY[1..3] OF FB_AxisEnable;
+
+    bEnable     : BOOL := FALSE;      
+    bFaultReset : BOOL;              
+    nSetSpeed   : DINT := 0;         
+    rKp         : LREAL := 0.0;
+    rTi         : LREAL := 0.0;
+    rTs         : LREAL := 0.00025;
+    rScale      : ARRAY[1..3] OF LREAL := [1.0, 1.0, 1.0];  
+    nPhaseOff   : ARRAY[1..3] OF INT := [0, 0, 0];      
+    rTorque     : LREAL;
+    i           : INT;
+	CommutationframeactualM AT %I* : UDINT;
+	Commutationframe AT %Q* : UDINT;
+	
+    wFrameLow4 : WORD;  
+    byCounter  : BYTE; 
+    byDelay    : BYTE;  
+
+	frame: INT;
+	BYTE_TO_BYTE: INT;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fbSpeed(nTargetSpeed := nSetSpeed,
+        nActualSpeed := aAxisIn[1].nVelAct,
+        rKp := rKp, rTi := rTi, rTs := rTs,
+        rOutMax := 1000.0,
+        rTorque => rTorque);
+
+//FOR i := 1 TO 3 DO
+    aAxisOut[1].nTrqTgt := LREAL_TO_INT(rTorque * rScale[1]);
+//END_FOR
+
+//FOR i := 1 TO 3 DO
+    fbFrame[1](dwSrc := aAxisIn[1].dwCommTx,
+               nPhaseOffset := nPhaseOff[1],
+               dwDst => aAxisOut[1].dwCommRx);
+//END_FOR
+
+//FOR i := 1 TO 3 DO
+    fbEnable[1](bEnable := bEnable, bReset := bFaultReset,
+                wStatus := aAxisIn[1].wStatus,
+                wControl => aAxisOut[1].wControl);
+//END_FOR
+
+Commutationframe := CommutationframeactualM;
+
+wFrameLow4 := UDINT_TO_WORD(Commutationframe AND 16#000F);          
+byCounter  := UDINT_TO_BYTE(Commutationframe AND 16#0003);         
+byDelay    := UDINT_TO_BYTE(SHR(Commutationframe, 2) AND 16#0003);  
+]]></ST>
+    </Implementation>
+    <LineIds Name="MAIN">
+      <LineId Id="152" Count="5" />
+      <LineId Id="316" Count="0" />
+      <LineId Id="160" Count="2" />
+      <LineId Id="164" Count="5" />
+      <LineId Id="171" Count="3" />
+      <LineId Id="80" Count="0" />
+      <LineId Id="182" Count="0" />
+      <LineId Id="261" Count="0" />
+      <LineId Id="225" Count="0" />
+      <LineId Id="264" Count="2" />
+      <LineId Id="221" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>
